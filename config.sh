@@ -25,6 +25,12 @@ export WORK_TMP="${BUILD_DIR}/tmp"
 # --- node / heap -------------------------------------------------------------
 export NODE_BIN="$(command -v node)"
 export BIG_HEAP="--max-old-space-size=8192"
+# suggestions/genes.js now carries a per-gene map of transcript stable ids on top of
+# the id, alt-id and tree maps. On release70 (16.1M genes) that measured 6623 MB live,
+# where it had been 2217 MB; BIG_HEAP leaves no GC headroom at that shape. Stage 65
+# recreates -- empties -- the suggestions core BEFORE generating this file, so an OOM
+# here is an outage rather than a retry. Sized generously on purpose.
+export SUGGEST_HEAP="${SUGGEST_HEAP:---max-old-space-size=16384}"
 export DUMP_HEAP="--max-old-space-size=4096"
 export DUMP_PARALLELISM="${DUMP_PARALLELISM:-6}"
 
