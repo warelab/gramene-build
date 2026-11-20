@@ -61,11 +61,56 @@ solr_numdocs() {
   curl -s "${SOLR_URL}/$1/select?q=*:*&rows=0&wt=json" \
     | "${NODE_BIN}" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).response.numFound)}catch(e){console.log(0)}})'
 }
+# Core names on this host are SHIFTED off their directories, in both directions:
+#   name suggestions70  -> /solr/data/suggestions70x     name suggestions70x -> /solr/data/suggestions70
+#   name genes69        -> /solr/data/genes69c           name suggestions69  -> /solr/data/suggestions69b
+#   name oryza_genes9   -> /solr/data/oryza_genes9a      name oryza_genes9a  -> /solr/data/oryza_genes9
+# So ${SOLR_DATA_DIR}/${core} is NOT a core's directory and may be somebody else's live data.
+# These two helpers resolve the mapping from the STATUS API instead of assuming it.
+#
+# solr_core_instance_dir <core> -- the core's real instanceDir, or "" when the core is absent.
+solr_core_instance_dir() {
+  curl -s "${SOLR_URL}/admin/cores?action=STATUS&wt=json" | "${NODE_BIN}" -e '
+    let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
+      let st={}; try { st = JSON.parse(s).status || {} } catch (e) { process.exit(0) }
+      const c = st[process.argv[1]];
+      if (c && c.instanceDir) console.log(String(c.instanceDir).replace(/\/+$/,""));
+    })' "$1"
+}
+# solr_dir_owner <abs dir> -- the name of the core whose instanceDir is <dir>, or "".
+solr_dir_owner() {
+  curl -s "${SOLR_URL}/admin/cores?action=STATUS&wt=json" | "${NODE_BIN}" -e '
+    let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
+      const want = String(process.argv[1]).replace(/\/+$/,"");
+      let st={}; try { st = JSON.parse(s).status || {} } catch (e) { process.exit(0) }
+      for (const n of Object.keys(st)) {
+        const c = st[n];
+        if (c && c.instanceDir && String(c.instanceDir).replace(/\/+$/,"") === want) { console.log(n); break; }
+      }
+    })' "$1"
+}
 # create a fresh core from a conf template dir, unloading+wiping any existing one
 # usage: solr_recreate_core <core_name> <conf_src_dir>
 solr_recreate_core() {
-  local core="$1" conf="$2"
-  local inst="${SOLR_DATA_DIR}/${core}"
+  local core="$1" conf="$2" inst owner
+  # Resolve the directory from the core, never from its name. This function does `rm -rf
+  # "${inst}/conf"`, and with the name-based guess that was `rm -rf /solr/data/suggestions70/conf`
+  # for core suggestions70 -- the conf of the DIFFERENT live core named suggestions70x -- after
+  # which the CREATE collides with it. Caught before it ran, on 2026-11-19.
+  inst="$(solr_core_instance_dir "$core")"
+  if [ -n "${inst}" ]; then
+    log "resolved ${core} -> ${inst} (from the STATUS API, not its name)"
+  else
+    # New core: nothing to resolve. Fall back to the name, but refuse if that path is already
+    # some other core's instanceDir -- that is exactly how a shifted pair gets created.
+    inst="${SOLR_DATA_DIR}/${core}"
+    owner="$(solr_dir_owner "${inst}")"
+    if [ -n "${owner}" ] && [ "${owner}" != "${core}" ]; then
+      die "refusing to create core '${core}' at ${inst}: that directory is the instanceDir of the
+ live core '${owner}'. Creating here would shift '${core}' off its own name and put two cores in
+ one directory. Pick a free directory, or unload '${owner}' first if it is genuinely obsolete."
+    fi
+  fi
   if solr_core_exists "$core"; then
     log "unloading existing solr core $core"
     curl -s "${SOLR_URL}/admin/cores?action=UNLOAD&core=${core}&deleteIndex=true" >/dev/null || true
