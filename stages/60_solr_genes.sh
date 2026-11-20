@@ -158,6 +158,14 @@ else
   "${NODE_BIN}" ${SOLR_HEAP} ./mongo2solr.join.js > solr_genes.json
   [ -s "${SOLR_TERMS_TSV}" ] || die "mongo2solr.join.js produced no ${SOLR_TERMS_TSV}"
   log "  term/taxon rows: $(wc -l < "${SOLR_TERMS_TSV}")"
+  # Record the path for 65_solr_suggestions. Without this the stage re-derives it from
+  # ${SOLR_DUMP_DIR}, so running stage 60 WITH a dump dir and stage 65 WITHOUT one silently
+  # falls back to a leftover ${GENES}/terms.tsv from an older run and builds the suggestions
+  # from a previous gene set. An mtime check cannot catch that: this file is written early in
+  # stage 60 while the .done stamp lands hours later, so the stamp is newer than the CORRECT
+  # file too. The path is the only thing that identifies it.
+  printf '%s\n' "$(cd "$(dirname "${SOLR_TERMS_TSV}")" && pwd)/$(basename "${SOLR_TERMS_TSV}")" \
+    > "${BUILD_DIR}/.state/60_solr_genes.terms"
   tail -c 3 solr_genes.json | grep -q ']' || die "mongo2solr.join.js did not finish (no closing ']') — check for genes lacking a canonical transcript"
 fi
 assert_nonempty_file solr_genes.json

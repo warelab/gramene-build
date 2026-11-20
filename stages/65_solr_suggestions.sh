@@ -73,7 +73,19 @@ else
   # the SORTED file. Previously genes.js recovered this by faceting the genes core -- a 588s pivot
   # plus one unbounded facet per taxon (1083s for 267) -- which took 20 hours without finishing at
   # release-70 scale and exited 0 with a truncated file when a q-io promise was lost.
-  SUGGEST_TERMS_RAW="${SOLR_TERMS_TSV:-${SOLR_DUMP_DIR:-${GENES}}/terms.tsv}"
+  # Prefer the path 60_solr_genes recorded. Re-deriving it here from SOLR_DUMP_DIR is what made
+  # stage 65 reach for a stale ${GENES}/terms.tsv whenever stage 60 had run with a dump dir and
+  # this stage was invoked without one. An explicit SOLR_TERMS_TSV still wins, and the old
+  # derivation remains the fallback for a build whose stage 60 predates the record.
+  TERMS_RECORD="${BUILD_DIR}/.state/60_solr_genes.terms"
+  if [ -z "${SOLR_TERMS_TSV:-}" ] && [ -s "${TERMS_RECORD}" ]; then
+    SUGGEST_TERMS_RAW="$(head -1 "${TERMS_RECORD}")"
+    log "terms file recorded by 60_solr_genes: ${SUGGEST_TERMS_RAW}"
+    [ -s "${SUGGEST_TERMS_RAW}" ] || die "60_solr_genes recorded ${SUGGEST_TERMS_RAW} but it is
+ missing or empty. Re-run stage 60, or set SOLR_TERMS_TSV to the raw term/taxon file to use."
+  else
+    SUGGEST_TERMS_RAW="${SOLR_TERMS_TSV:-${SOLR_DUMP_DIR:-${GENES}}/terms.tsv}"
+  fi
   SUGGEST_TERMS_TSV="${SUGGEST_TERMS_TSV:-${SUGGEST_TERMS_RAW%.tsv}.sorted.tsv}"
   # Regenerate the sorted file when it is MISSING, when the raw terms.tsv is newer, or when the
   # genes core was rebuilt after it. The missing-only check this used to do was a stale-reuse hole
@@ -95,7 +107,7 @@ else
     rmdir "$(dirname "${SUGGEST_TERMS_TSV}")/sorttmp" 2>/dev/null || true
   fi
   log "  terms: $(wc -l < "${SUGGEST_TERMS_TSV}") rows from ${SUGGEST_TERMS_TSV}"
-  "${NODE_BIN}" ${BIG_HEAP} genes.js "${GENES_URL}" --terms "${SUGGEST_TERMS_TSV}" > genes.json
+  "${NODE_BIN}" ${SUGGEST_HEAP} genes.js "${GENES_URL}" --terms "${SUGGEST_TERMS_TSV}" > genes.json
 fi
 
 # Load gene-level suggestions FIRST, while the core is empty, via the streaming

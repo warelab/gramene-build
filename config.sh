@@ -25,6 +25,12 @@ export WORK_TMP="${BUILD_DIR}/tmp"
 # --- node / heap -------------------------------------------------------------
 export NODE_BIN="$(command -v node)"
 export BIG_HEAP="--max-old-space-size=8192"
+# suggestions/genes.js holds a per-gene map of transcript stable ids on top of the id,
+# alt-id and tree maps: measured 6623 MB live after the mongo stream at release-70 scale
+# (16.1M genes / 19.5M transcripts), and the terms aggregation that follows adds ~650 MB.
+# BIG_HEAP leaves no GC headroom for that, and stage 65 recreates (empties) the suggestions
+# core BEFORE generating this file, so an OOM here is an outage, not a retry.
+export SUGGEST_HEAP="${SUGGEST_HEAP:---max-old-space-size=16384}"
 export DUMP_HEAP="--max-old-space-size=4096"
 export DUMP_PARALLELISM="${DUMP_PARALLELISM:-6}"
 
