@@ -95,7 +95,7 @@ else
     rmdir "$(dirname "${SUGGEST_TERMS_TSV}")/sorttmp" 2>/dev/null || true
   fi
   log "  terms: $(wc -l < "${SUGGEST_TERMS_TSV}") rows from ${SUGGEST_TERMS_TSV}"
-  "${NODE_BIN}" ${BIG_HEAP} genes.js "${GENES_URL}" --terms "${SUGGEST_TERMS_TSV}" > genes.json
+  "${NODE_BIN}" ${SUGGEST_HEAP} genes.js "${GENES_URL}" --terms "${SUGGEST_TERMS_TSV}" > genes.json
 fi
 
 # Load gene-level suggestions FIRST, while the core is empty, via the streaming
