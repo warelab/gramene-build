@@ -88,7 +88,12 @@ ok "${ATTR} table rows: ${rows}"
 ndj=$(wc -l < "attr_${ATTR}.ndjson")
 [ "${ndj}" -gt 0 ] || die "no atomic docs produced from ${TABLE}"
 log "applying ${ATTR} atomic updates to ${SOLR_GENES_CORE} (${ndj} docs; existence-filtered, set + removals, single commit)"
-"${NODE_BIN}" "${BUILD_DIR}/solr_atomic_attr.js" "${GENES_URL}" "attr_${ATTR}.ndjson"
+# solr_atomic_attr.js streams the NDJSON rather than slurping it into a single array, so peak
+# memory is the id list plus one POST_BATCH. The headroom below is generous, not required: the
+# slurping version it replaced needed ~25-40 GB on the largest layer in the fleet, and this keeps
+# a wide margin for whatever the biggest layer here turns out to be.
+ATOMIC_HEAP="${ATOMIC_HEAP:---max-old-space-size=8192}"
+"${NODE_BIN}" ${ATOMIC_HEAP} "${BUILD_DIR}/solr_atomic_attr.js" "${GENES_URL}" "attr_${ATTR}.ndjson"
 
 # ── suggestions: PARTIAL rebuild of the category this layer feeds (if any) ────
 if [ -n "${SUGG_CAT}" ]; then

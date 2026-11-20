@@ -147,13 +147,25 @@ counts and the line count is unchanged — the gene set is the same, only the va
 This is the same shape as the stale gene dumps in `40_genes_dump`: well-formed, right size, wrong
 vintage. There is now an invariant asserting each rebuilt JSONL's mtime post-dates the run.
 
-**Do not scope `62_attr_atomic` to one genome.** It looks like an obvious optimisation — the table
-is regenerated in full (247k rows) even when one genome changed, and it is about half the runtime of
-an incremental add. But `solr_atomic_attr.js:122` computes removals as
-`capabilities:"expression_attributes"` over the **entire core**, then strips the capability from
-anything not in the new table. Feed it a single-genome table and it will strip expression from every
-other genome's genes. Scoping is possible, but only if the removals query is scoped by the same
-taxon at the same time.
+**Scoping `62_attr_atomic` to one genome requires scoping the remove pass too.** It looks like an
+obvious optimisation — the table is regenerated in full (247k rows) even when one genome changed,
+and it is about half the runtime of an incremental add. But `solr_atomic_attr.js` computes removals
+as `capabilities:"<token>"` over the **entire core**, then strips the capability from anything not
+in the new table. Feed it a single-genome table unscoped and it strips the layer from every other
+genome's genes.
+
+That mistake is now **guarded rather than merely documented**:
+
+* `REMOVE_SCOPE` narrows the remove pass to the subset the input covers, e.g.
+  `REMOVE_SCOPE=system_name:<genome>`.
+* A **shrink guard** aborts any run whose remove pass would clear more than half the genes carrying
+  the token, before anything is written. It was proven on sorghum v11 against exactly this mistake:
+  an unscoped single-genome run reported it would clear 4,106,661 of 4,106,661 genes (100%) and
+  refused. Override with `ALLOW_SHRINK=1` only when a mass removal is genuinely intended.
+
+No attribute layer in THIS build has a per-genome path — every table is regenerated wholesale — so
+the advice above still stands. What changed is that getting it wrong now fails loudly instead of
+silently stripping a layer.
 
 ---
 
