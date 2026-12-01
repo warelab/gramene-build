@@ -75,6 +75,12 @@ export VEP_TABLE="${VEP_TABLE:-}"
 # listed fails the stage. Empty is the correct value for a healthy release.
 export STABLE_ID_COLLISION_ALLOW="${STABLE_ID_COLLISION_ALLOW:-}"
 
+# --- FTP site files built by the pipeline (68_ftp_split_genes) ----------------
+# Staged here, then copied to the FTP site by hand as <release>/<subdir>/. Kept with the
+# release (gitignored) rather than in shared /scratch/olson, because these are per-release
+# files whose names carry the release number, unlike the per-genome FASTA/GFF3 dumps.
+export FTP_OUT_DIR="${FTP_OUT_DIR:-${BUILD_DIR}/ftp}"
+
 # --- services ----------------------------------------------------------------
 export SOLR_URL="${SOLR_URL:-http://localhost:8983/solr}"
 export SOLR_DATA_DIR="${SOLR_DATA_DIR:-/solr/data}"

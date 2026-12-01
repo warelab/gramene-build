@@ -5,7 +5,7 @@
 # in .state/<stage>.done on success. Make uses those stamps as targets, so a
 # re-run only re-does what's missing or what you explicitly invalidate.
 #
-#   make all            # full build: mongo + solr genes + suggestions
+#   make all            # full build: mongo + solr genes + suggestions + FTP split genes
 #   make mongo          # everything up to the decorated genes collection
 #   make solr           # solr genes + suggestions (needs mongo done)
 #   make <stage>        # run one stage (e.g. make 25_reactome)
@@ -40,7 +40,8 @@ ST    := stages
         refresh-attr refresh-maker refresh-vep refresh-grassius-homolog refresh-expression-attrs \
         00_preflight 05_install 10_maps 12_synteny 15_ontologies 20_variation 22_germplasm 25_reactome 28_grassius_source 30_curated \
         35_genetrees 40_genes_dump 45_homologs 50_genes_decorate 52_tree_domains 55_atlas \
-        56_project_maize_v4v5 58_expression_attributes 60_solr_genes 65_solr_suggestions 70_services
+        56_project_maize_v4v5 58_expression_attributes 60_solr_genes 65_solr_suggestions 68_ftp_split_genes \
+        70_services
 
 28_grassius_source:
 	bash $(ST)/28_grassius_source.sh
@@ -95,8 +96,11 @@ restore-saved-search:
 # 22_germplasm is deliberately NOT a prerequisite: the main release ships without germplasm
 # (as r69 effectively does) and its source is not available, so requiring it would only
 # fail the build. The 22_germplasm target is kept for a one-off run if a source appears.
-all: $(S)/52_tree_domains.done $(S)/65_solr_suggestions.done $(S)/12_synteny.done
-	@echo "BUILD COMPLETE — mongo + solr genes + suggestions ready"
+# 68_ftp_split_genes IS a prerequisite of `all`, unlike 22_germplasm: it needs nothing the main
+# release lacks, takes seconds, and a release file that only exists if someone remembers to run
+# it is how maize v6 shipped without germplasm.
+all: $(S)/52_tree_domains.done $(S)/65_solr_suggestions.done $(S)/68_ftp_split_genes.done $(S)/12_synteny.done
+	@echo "BUILD COMPLETE — mongo + solr genes + suggestions + FTP split genes ready"
 
 mongo: $(S)/52_tree_domains.done
 solr:  $(S)/65_solr_suggestions.done
@@ -150,6 +154,10 @@ $(S)/60_solr_genes.done: $(S)/50_genes_decorate.done $(S)/51_synonym_conflicts.d
 	bash $(ST)/60_solr_genes.sh
 $(S)/65_solr_suggestions.done: $(S)/60_solr_genes.done
 	bash $(ST)/65_solr_suggestions.sh
+# Reads only the genes core, so it depends on 60 alone. Because make compares stamp mtimes, any
+# refresh-* that rebuilds 60 makes this stale too; no refresh target needs to clear it.
+$(S)/68_ftp_split_genes.done: $(S)/60_solr_genes.done
+	bash $(ST)/68_ftp_split_genes.sh
 $(S)/70_services.done: $(S)/65_solr_suggestions.done
 	bash $(ST)/70_services.sh
 
@@ -174,12 +182,13 @@ $(S)/70_services.done: $(S)/65_solr_suggestions.done
 58_expression_attributes: $(S)/58_expression_attributes.done
 60_solr_genes: $(S)/60_solr_genes.done
 65_solr_suggestions: $(S)/65_solr_suggestions.done
+68_ftp_split_genes: $(S)/68_ftp_split_genes.done
 70_services: $(S)/70_services.done
 
 status:
 	@for s in 00_preflight 05_install 10_maps 12_synteny 15_ontologies 20_variation 22_germplasm 25_reactome 28_grassius_source 29_curated_sources 30_curated \
 	          35_genetrees 40_genes_dump 45_homologs 50_genes_decorate 52_tree_domains 55_atlas \
-	          56_project_maize_v4v5 58_expression_attributes 60_solr_genes 65_solr_suggestions 70_services; do \
+	          56_project_maize_v4v5 58_expression_attributes 60_solr_genes 65_solr_suggestions 68_ftp_split_genes 70_services; do \
 	  if [ -f $(S)/$$s.done ]; then echo "  [x] $$s ($$(cat $(S)/$$s.done))"; else echo "  [ ] $$s"; fi; \
 	done
 

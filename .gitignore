@@ -2,6 +2,7 @@
 .state/
 logs/
 tmp/
+ftp/
 *.log
 node_modules/
 
