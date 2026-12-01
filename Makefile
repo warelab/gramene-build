@@ -38,7 +38,7 @@ ST    := stages
         rap-msu-lut rap-msu-lut-dry msu-alt-id-dry msu-alt-id msu-solr-dry msu-solr \
         curated-ontology-dry curated-ontology \
         refresh-attr refresh-maker refresh-vep refresh-grassius-homolog refresh-expression-attrs \
-        00_preflight 05_install 10_maps 15_ontologies 20_variation 22_germplasm 25_reactome 28_grassius_source 30_curated \
+        00_preflight 05_install 10_maps 12_synteny 15_ontologies 20_variation 22_germplasm 25_reactome 28_grassius_source 30_curated \
         35_genetrees 40_genes_dump 45_homologs 50_genes_decorate 52_tree_domains 55_atlas \
         56_project_maize_v4v5 58_expression_attributes 60_solr_genes 65_solr_suggestions 70_services
 
@@ -95,7 +95,7 @@ restore-saved-search:
 # 22_germplasm is deliberately NOT a prerequisite: the main release ships without germplasm
 # (as r69 effectively does) and its source is not available, so requiring it would only
 # fail the build. The 22_germplasm target is kept for a one-off run if a source appears.
-all: $(S)/52_tree_domains.done $(S)/65_solr_suggestions.done
+all: $(S)/52_tree_domains.done $(S)/65_solr_suggestions.done $(S)/12_synteny.done
 	@echo "BUILD COMPLETE — mongo + solr genes + suggestions ready"
 
 mongo: $(S)/52_tree_domains.done
@@ -109,6 +109,10 @@ $(S)/00_preflight.done: $(S)/05_install.done
 	bash $(ST)/00_preflight.sh
 $(S)/10_maps.done: $(S)/00_preflight.done
 	bash $(ST)/10_maps.sh
+# Served by the API straight from mongo; no other stage consumes it, so it gates nothing.
+# It needs maps (genome and assembly of every block are checked against it).
+$(S)/12_synteny.done: $(S)/10_maps.done
+	bash $(ST)/12_synteny.sh
 $(S)/15_ontologies.done: $(S)/10_maps.done
 	bash $(ST)/15_ontologies.sh
 $(S)/20_variation.done: $(S)/10_maps.done
@@ -153,6 +157,7 @@ $(S)/70_services.done: $(S)/65_solr_suggestions.done
 00_preflight: $(S)/00_preflight.done
 05_install: $(S)/05_install.done
 10_maps: $(S)/10_maps.done
+12_synteny: $(S)/12_synteny.done
 15_ontologies: $(S)/15_ontologies.done
 20_variation: $(S)/20_variation.done
 22_germplasm: $(S)/22_germplasm.done
@@ -172,7 +177,7 @@ $(S)/70_services.done: $(S)/65_solr_suggestions.done
 70_services: $(S)/70_services.done
 
 status:
-	@for s in 00_preflight 05_install 10_maps 15_ontologies 20_variation 22_germplasm 25_reactome 28_grassius_source 29_curated_sources 30_curated \
+	@for s in 00_preflight 05_install 10_maps 12_synteny 15_ontologies 20_variation 22_germplasm 25_reactome 28_grassius_source 29_curated_sources 30_curated \
 	          35_genetrees 40_genes_dump 45_homologs 50_genes_decorate 52_tree_domains 55_atlas \
 	          56_project_maize_v4v5 58_expression_attributes 60_solr_genes 65_solr_suggestions 70_services; do \
 	  if [ -f $(S)/$$s.done ]; then echo "  [x] $$s ($$(cat $(S)/$$s.done))"; else echo "  [ ] $$s"; fi; \
