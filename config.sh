@@ -86,6 +86,23 @@ export VEP_TABLE="${VEP_TABLE:-${SOLR_REPO}/vep/vep_attributes.txt}"
 # carry). Its mtime, 5 minutes before v9's final solr_genes2.vep.json, agrees.
 # This is the same decision taken for maize v6, which reused v5's table exactly.
 
+# LoF for three more genomes, carried over from rice v8 (restored 2026-12-08).
+#
+# v9's SNPeff table covers five genomes. v8's index also had LoF alleles on Azucena
+# (oryza_sativaazucena, 17,231 genes), Zhenshan 97 (oryza_sativazs97, 16,813) and Liu Xu
+# (oryza_sativa125827, 17,162), from the Ensembl variation databases against the Rice 3K
+# panel (study id 1), and v9 dropped all three. This second table puts them back: 51,206
+# rows, capability VEP, 30 fields VEP__<consequence>__<het|homo>__<genome>__1__attr_ss plus
+# VEP__merged__NAT__attr_ss. vep_v8_genomes_table.sh rebuilds it from v8's per-genome files
+# with v8's own munge_vep.pl; it was checked equal, field by field, to oryza_genes8.
+#
+# Stage 60 merges it after VEP_TABLE, and `62_attr_atomic vep` appends it to the atomic
+# input. Both must see it: 62's remove pass clears VEP from every gene its input does not
+# name, so a vep run on VEP_TABLE alone would silently strip these 51,206 genes again.
+# The accessions are Rice 3K ids (ERS/IRIS/CX/B); only the 424 ERS ids that are also in the
+# 19K panel have a record in the germplasm collection.
+export VEP_TABLE_EXTRA="${VEP_TABLE_EXTRA:-${SOLR_REPO}/vep/vep_attributes.v8_genomes.txt}"
+
 # --- gene stable id collisions ------------------------------------------------
 # 40_genes_dump refuses to pass dumps in which two genomes claim the same gene stable id, because
 # <db>.genes and the Solr core both key on it, so one copy would silently replace the other. List

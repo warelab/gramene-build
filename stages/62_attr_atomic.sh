@@ -85,6 +85,14 @@ ok "${ATTR} table rows: ${rows}"
 
 # ── genes core: table -> atomic NDJSON -> apply in place ──────────────────────
 "${NODE_BIN}" "${BUILD_DIR}/attr_table_to_atomic.js" < "${TABLE}" > "attr_${ATTR}.ndjson"
+# VEP has a second table (config.sh: VEP_TABLE_EXTRA). It MUST be part of this input: the loader's
+# remove pass clears the VEP capability from every gene the input does not name, and those genes
+# are under the 50% shrink guard, so leaving it out would strip them without any error.
+if [ "${ATTR}" = "vep" ] && [ -n "${VEP_TABLE_EXTRA:-}" ]; then
+  [ -s "${VEP_TABLE_EXTRA}" ] || die "VEP extra table missing: ${VEP_TABLE_EXTRA} — a vep run without it would clear LoF from the genomes it covers. Rebuild it with vep_v8_genomes_table.sh, or set VEP_TABLE_EXTRA= to drop them on purpose."
+  "${NODE_BIN}" "${BUILD_DIR}/attr_table_to_atomic.js" < "${VEP_TABLE_EXTRA}" >> "attr_${ATTR}.ndjson"
+  ok "appended $(( $(wc -l < "${VEP_TABLE_EXTRA}") - 1 )) rows from $(basename "${VEP_TABLE_EXTRA}")"
+fi
 ndj=$(wc -l < "attr_${ATTR}.ndjson")
 [ "${ndj}" -gt 0 ] || die "no atomic docs produced from ${TABLE}"
 log "applying ${ATTR} atomic updates to ${SOLR_GENES_CORE} (${ndj} docs; existence-filtered, set + removals, single commit)"

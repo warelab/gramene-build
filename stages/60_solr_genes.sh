@@ -185,6 +185,11 @@ LOAD_FILE="solr_genes.json"
 attr_tables=()
 if [ -s "${MAKER_TABLE}" ]; then attr_tables+=("${MAKER_TABLE}"); ok "MAKER table: ${MAKER_TABLE}"; else warn "MAKER table missing (${MAKER_TABLE}) — skipping"; fi
 if [ -s "${VEP_TABLE}" ];   then attr_tables+=("${VEP_TABLE}");   ok "VEP table: ${VEP_TABLE}";   else warn "VEP table missing (${VEP_TABLE}) — skipping"; fi
+# second VEP table: the three genomes carried over from v8 (see VEP_TABLE_EXTRA in config.sh)
+if [ -n "${VEP_TABLE_EXTRA:-}" ]; then
+  if [ -s "${VEP_TABLE_EXTRA}" ]; then attr_tables+=("${VEP_TABLE_EXTRA}"); ok "VEP extra table: ${VEP_TABLE_EXTRA}"
+  else warn "VEP extra table missing (${VEP_TABLE_EXTRA}) — Azucena, ZS97 and Liu Xu will have NO LoF alleles; rebuild it with vep_v8_genomes_table.sh"; fi
+fi
 
 log "projecting Grassius TF families onto homologs"
 "${MONGOSH}" --quiet "${MONGO_URI}/${MONGO_DB}" "${BUILD_DIR}/grassius_homolog_table.js" > grassius_homolog_attrib_table.txt
