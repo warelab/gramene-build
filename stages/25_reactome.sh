@@ -182,6 +182,19 @@ else
 fi
 assert_valid_json genes_to_pathways.json
 
+# 4b) carry entries across gene-id changes. Plant Reactome keys each species on the ids of the
+# annotation it projected against; a re-annotated or re-id'd genome then matches nothing and ships
+# with no pathways at all, silently (release 70: tomato, globe artichoke, Medicago, grapevine).
+# id_crosswalk.tsv is <new_id>\t<old_id>\t<species>; the script copies each old id's entry onto
+# the new id and exits non-zero if any species in the table ends up with none.
+if [ -s "${R}/id_crosswalk.tsv" ]; then
+  log "applying gene id crosswalk (id_crosswalk.tsv)"
+  "${NODE_BIN}" --max-old-space-size=8192 "${R}/apply_id_crosswalk.js" "${R}/id_crosswalk.tsv" \
+      genes_to_pathways.json genes_to_pathways.raw.json \
+    || die "id crosswalk left a species with no pathway entries (see EMPTY above) -- its crosswalk no longer matches Plant Reactome's ids"
+  assert_valid_json genes_to_pathways.json
+fi
+
 # 5) assert the two supplements actually FILLED something, per species.
 #
 # "valid json with N keys" is not the property we care about, and it is how both failures here got

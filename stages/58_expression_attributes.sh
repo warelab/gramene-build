@@ -63,10 +63,15 @@ try:
     m = {int(t): v["short"] for t, v in sp.items()}
 except Exception:
     m = {}
-if not m:
+# A taxon can be missing from the panel because it has never had expression before (release 70:
+# tomato and grapevine, whose Atlas ids only started joining genes once their crosswalk rows were
+# added). It has no outputs to clear, but it still needs a short name, so ask mongo for whatever
+# the panel does not know rather than only when the panel is empty.
+if not m or any(t not in m for t in only):
     import mongo_source
     g = mongo_source.discover_genomes(json.load(open("manifest.json")).get("genomes"))
-    m = {x["taxon"]: x["short"] for x in g}
+    for x in g:
+        m.setdefault(x["taxon"], x["short"])
 for t in only:
     if t in m: out.append(m[t])
 print(" ".join(out))

@@ -41,9 +41,15 @@ db.genes.find({ taxon_id: 29760001, synonyms: /^Vitis/ }, { _id: 1, synonyms: 1 
   (g.synonyms || []).forEach(function (s) { if (/^Vitis/.test(s)) vitisToVit[s] = g._id; });
 });
 
+// The resolution above is for a build whose grapevine genes are keyed VIT_ (the grapevine subsite).
+// The main release keys them "Vitis…" directly, so there the id already IS the gene _id and must
+// pass through untouched -- with the rule applied unconditionally, release 70 silently dropped all
+// 19,923 grapevine rows from this table. The _id prefix regex is anchored, so this is an index seek.
+var vitisIsGeneId = db.genes.find({ _id: /^Vitis\d/ }, { _id: 1 }).limit(1).toArray().length > 0;
+
 db.expression_attributes.find({}).forEach(function (d) {
   var gid = d._id;
-  if (/^Vitis/.test(gid)) {
+  if (/^Vitis/.test(gid) && !vitisIsGeneId) {
     if (!vitisToVit[gid]) return;     // grapevine Vitis id with no VIT_ mapping -> skip
     gid = vitisToVit[gid];
   }
