@@ -22,6 +22,14 @@ else
     | mongoimport --quiet -h "${MONGO_HOST}" --port "${MONGO_PORT}" -d "${MONGO_DB}" -c germplasm 2>/dev/null
 fi
 
+# Records this site adds on top of the carried-forward set (config.sh: GERMPLASM_EXTRA).
+# Upsert, so carrying forward from a db that already holds them is harmless.
+if [ -n "${GERMPLASM_EXTRA:-}" ]; then
+  [ -s "${GERMPLASM_EXTRA}" ] || die "GERMPLASM_EXTRA is set but missing: ${GERMPLASM_EXTRA}"
+  log "adding $(wc -l < "${GERMPLASM_EXTRA}") germplasm records from $(basename "${GERMPLASM_EXTRA}")"
+  mongoimport --quiet -h "${MONGO_HOST}" --port "${MONGO_PORT}" -d "${MONGO_DB}" -c germplasm --mode=upsert < "${GERMPLASM_EXTRA}"
+fi
+
 assert_mongo_min germplasm 1
 log "germplasm docs: $(mongo_count germplasm)"
 stage_end

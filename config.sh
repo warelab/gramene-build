@@ -99,9 +99,15 @@ export VEP_TABLE="${VEP_TABLE:-${SOLR_REPO}/vep/vep_attributes.txt}"
 # Stage 60 merges it after VEP_TABLE, and `62_attr_atomic vep` appends it to the atomic
 # input. Both must see it: 62's remove pass clears VEP from every gene its input does not
 # name, so a vep run on VEP_TABLE alone would silently strip these 51,206 genes again.
-# The accessions are Rice 3K ids (ERS/IRIS/CX/B); only the 424 ERS ids that are also in the
-# 19K panel have a record in the germplasm collection.
-export VEP_TABLE_EXTRA="${VEP_TABLE_EXTRA:-${SOLR_REPO}/vep/vep_attributes.v8_genomes.txt}"
+# The accessions are Rice 3K ids (ERS/IRIS/CX/B); GERMPLASM_EXTRA below gives them records.
+export VEP_TABLE_EXTRA="${VEP_TABLE_EXTRA-${SOLR_REPO}/vep/vep_attributes.v8_genomes.txt}"
+
+# Germplasm records for those Rice 3K ids, added by 22_germplasm after the carried-forward
+# 19K-RGP set, which knows the same accessions only as IRGC_<n> (plus 424 by ERS id).
+# 5,620 records, _id rice3k_<ens_id>, pop_id 6 as in v8; germplasm_rice3k.js rebuilds the
+# file and explains the matching. Without them the Germplasm tab shows bare ids for
+# Azucena, ZS97 and Liu Xu. Set GERMPLASM_EXTRA= to leave them out.
+export GERMPLASM_EXTRA="${GERMPLASM_EXTRA-${BUILD_DIR}/data/germplasm_rice3k.jsonl}"
 
 # --- gene stable id collisions ------------------------------------------------
 # 40_genes_dump refuses to pass dumps in which two genomes claim the same gene stable id, because
