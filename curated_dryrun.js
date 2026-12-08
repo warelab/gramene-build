@@ -53,6 +53,7 @@ const CHAIN = [
   ['grassius',          () => require(A('grassius'))()],
   ['vitisSynonymAdder', () => require(A('vitis_synonym_adder'))()],
   ['msu6Adder',         () => require(A('msu6_adder'))()],
+  ['altIdCrosswalkAdder', () => require(A('alt_id_crosswalk_adder'))()],
   ['fixBarley',         () => require(A('fix_barley_ids'))()],
   ['thalemine',         () => require(A('thalemine'))()],
   ['rapdb',             () => require(A('rapdb'))()],
