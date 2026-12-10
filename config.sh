@@ -129,9 +129,16 @@ fi
 # --- preflight invariants (grapevine v5 on cabot) ----------------------------
 # v5 reuses the LIVE v4 source set verbatim, so gene models and gene trees are unchanged.
 # All 42 dbs verified present on cabot. ensembl_db_info.json is copied from v4 and FROZEN:
-# never run get_ensembl_db_info.js here, or a different genome set builds silently.
-export EXPECT_CORES=39         # 39 *_core_*_87_* : 36 Vitis assemblies + arabidopsis, chlamydomonas,
-                               # drosophila, oryza, selaginella, solanum, sorghum, zea_maysb73 outgroups.
+# never run get_ensembl_db_info.js here, or a different genome set builds silently. The one
+# change since is a hand-appended core (see EXPECT_CORES), which makes 43 dbs.
+export EXPECT_CORES=40         # 39 from v4: 31 Vitis assemblies + arabidopsis, chlamydomonas,
+                               # drosophila, oryza, selaginella, solanum, sorghum, zea_maysb73 outgroups,
+                               # plus vitis_viniferat2t_core_5_116_5 (PN40024 T2T, GCA_030704535.1),
+                               # added 2026-12-09. That one is hand-appended as the LAST entry of
+                               # cores[] and must stay last: maps/load.js numbers the genomes of one
+                               # NCBI taxon in list order, so moving it re-keys vitis_zinfandel. It is
+                               # not in the compara and has no trees, homologs, synteny, expression
+                               # or pathways -- maps.in_compara is false for it and that is correct.
                                # The v4_108 staging dir lists a DIFFERENT 27-core _108_ set against a
                                # different compara; it is deliberately not used.
 export EXPECT_ANCHORS=0        # v4 has no `anchor` keys and maps.is_anchor is 0/39. Kept at 0:
